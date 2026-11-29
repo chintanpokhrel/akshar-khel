@@ -1,0 +1,17 @@
+{
+  "name": "अक्षर खेल",
+  "short_name": "अक्षर खेल",
+  "description": "देवनागरी अक्षर, मात्रा र शब्द — बालबालिकाका लागि आवाजसहितको खेल।",
+  "lang": "ne",
+  "start_url": "./#/",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fbf4e6",
+  "theme_color": "#f2a516",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "name": "akshar-khel",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/run.js",
+    "serve": "python -m http.server 8767"
+  }
+}
