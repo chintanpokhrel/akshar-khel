@@ -1,44 +1,21 @@
 // आवाज — play clips by id: the parent's recording if there is one, else speech synthesis.
-// Recordings are mono 24 kHz WAV blobs in IndexedDB ('clips'). One sequence plays at a time;
+// Recordings are mono 24 kHz WAV blobs in IndexedDB (db.js, store 'clips'). One sequence plays at a time;
 // stop() (or a new say()) cancels whatever is playing.
 import { locale } from './i18n/index.js';
 import { store } from './store.js';
+import { kv } from './db.js';
 
-// ---- IndexedDB ------------------------------------------------------------------------------
-const DB = 'akshar-khel';
-let dbp = null;
-function db() {
-  if (!dbp) dbp = new Promise((res, rej) => {
-    const r = indexedDB.open(DB, 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('clips');
-    r.onsuccess = () => res(r.result);
-    r.onerror = () => rej(r.error);
-  });
-  return dbp;
-}
-async function tx(mode, fn) {
-  const d = await db();
-  return new Promise((res, rej) => {
-    const t = d.transaction('clips', mode);
-    const r = fn(t.objectStore('clips'));
-    t.oncomplete = () => res(r?.result);
-    t.onerror = () => rej(t.error);
-  });
-}
-
+// ---- Recordings store ----------------------------------------------------------------------
+const db = kv('clips');
 let ids = new Set();
 export const clips = {
-  async init() { try { ids = new Set(await tx('readonly', (s) => s.getAllKeys())); } catch { ids = new Set(); } },
+  async init() { try { ids = new Set(await db.keys()); } catch { ids = new Set(); } },
   has: (id) => ids.has(id),
   count: (list) => list.filter((c) => ids.has(c.id)).length,
-  get: (id) => tx('readonly', (s) => s.get(id)),
-  async put(id, blob) { await tx('readwrite', (s) => s.put({ blob, at: Date.now() }, id)); ids.add(id); buffers.delete(id); },
-  async del(id) { await tx('readwrite', (s) => s.delete(id)); ids.delete(id); buffers.delete(id); },
-  async all() {
-    const keys = await tx('readonly', (s) => s.getAllKeys());
-    const vals = await tx('readonly', (s) => s.getAll());
-    return keys.map((k, i) => [k, vals[i]]);
-  },
+  get: (id) => db.get(id),
+  async put(id, blob) { await db.put(id, blob); ids.add(id); buffers.delete(id); },
+  async del(id) { await db.del(id); ids.delete(id); buffers.delete(id); },
+  all: () => db.all(),
 };
 
 // ---- Web Audio ------------------------------------------------------------------------------

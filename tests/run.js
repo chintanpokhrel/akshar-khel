@@ -10,6 +10,10 @@ const { catalog, aksharaClip } = await import('../js/catalog.js');
 const { LOCALES } = await import('../js/i18n/index.js');
 const { plan, planWords } = await import('../js/games.js');
 const { score } = await import('../js/trace.js');
+const vocab = await import('../js/vocab.js');
+const { exampleOf } = vocab;
+const cur = await import('../js/curriculum.js');
+const { store } = await import('../js/store.js');
 
 let fail = 0;
 const bad = (m) => { fail++; console.log('FAIL', m); };
@@ -95,7 +99,7 @@ const ids = new Set(cat.map((c) => c.id));
 const spoken = (s) => {
   const out = [];
   const W = (w) => { out.push(`w:${w}`); if (WORD[w]?.sa && WORD[w].sa !== w) out.push(`w:${WORD[w].sa}`); };
-  if (s.t === 'meet') out.push(`l:${s.l}`, `w:${LETTER[s.l].word}`);
+  if (s.t === 'meet') out.push(`l:${s.l}`, `w:${exampleOf(s.l)}`);
   if (s.t === 'trace' || s.t === 'listen') out.push(`l:${s.l || s.target}`);
   if (s.t === 'picture') out.push(`w:${s.w}`, `l:${firstLetter(s.w)}`);
   if (s.t === 'meetMatra') { const v = matraVowel(s.m); if (LETTER[v]) out.push(`l:${v}`); out.push(aksharaClip(matraExample(s.m)).id); }
@@ -117,6 +121,37 @@ eq(aksharaClip('का').id, 's:का', 'akshara clip syllable');
 const G = new Uint8Array([1, 1, 0, 0]);
 eq(score(G, new Uint8Array([1, 1, 0, 0]), G), { cover: 1, stray: 0 }, 'trace exact');
 eq(score(G, new Uint8Array([1, 0, 1, 0]), G), { cover: 0.5, stray: 0.5 }, 'trace half');
+
+// Vocabulary edits (family-level, vocab.js)
+const nodeIds = cur.NODES.map((n) => n.id).join(' ');
+vocab.saveWord('कमल', { w: 'कमलो', e: '🪷', sa: 'कमलम्', th: 'nature' });
+eq(exampleOf('क'), 'कमलो', 'letter example follows a rename');
+eq(vocab.validate('घर', { w: 'जल', e: 'x', th: 'thing' }), ['dupWord'], 'duplicate word refused');
+eq(vocab.validate('कमल', { w: 'पानी', e: '🪷', th: 'nature' }), ['example'], 'example must keep its letter');
+eq(vocab.validate(null, { w: 'पानी', e: '🏠', th: 'nature' }), ['dupPic', 'घर'], 'duplicate picture refused');
+eq(vocab.validate(null, { w: 'मामा', e: '👨', th: 'family', photo: true }), null, 'a photo may share an emoji');
+eq(vocab.validate(null, { w: 'मामा', e: '', th: 'family', photo: true }), null, 'a photo needs no emoji');
+eq(vocab.validate(null, { w: 'मामा', e: '', th: 'family' }), ['noPic'], 'no emoji and no photo refused');
+eq(vocab.validate(null, { w: 'pani', e: 'x', th: 'nature' }), ['bad'], 'non-Devanagari refused');
+eq(vocab.validate('अण्डा', { w: 'अण्डा', e: '🥚', th: 'food', hidden: true }), ['example'], 'example word cannot be hidden');
+const uid = vocab.saveWord(null, { w: 'कलश', e: '🏺', sa: 'कलशः', th: 'thing' }, 'क');
+eq(exampleOf('क'), 'कलश', 'added word as letter example');
+if (!cur.NODE.rd1.words.includes('कलश')) bad('added word not in reading node rd1');
+const ids2 = new Set(catalog().map((c) => c.id));
+if (!ids2.has('w:कलश') || !ids2.has('w:कलशः')) bad('added word not recordable');
+vocab.saveWord('बस', { w: 'बस', e: '🚌', th: 'thing', hidden: true });
+if (vocab.WORD['बस'] || cur.NODE.rd1.words.includes('बस')) bad('hidden word still used');
+if (store.vocab().edits['बस'].e !== undefined) bad('built-in edit stores unchanged fields');
+vocab.resetWord(uid);
+eq(exampleOf('क'), 'कमलो', 'deleting an added example falls back to the built-in one');
+vocab.resetWord('कमल'); vocab.resetWord('बस');
+eq(store.vocab(), { edits: {}, added: [], examples: {} }, 'reset clears every edit');
+eq(cur.NODES.map((n) => n.id).join(' '), nodeIds, 'node ids unchanged after edits');
+if (!cur.NODE['rd-mt1'] || !cur.NODE.rd1) bad('reading node ids');
+
+// Old sequential reading ids move to the new ids
+store.importState({ v: 1, profiles: [{ id: 'a', name: 'x', nodes: { rd1: { stars: 3 }, rd3: { stars: 2 }, rd6: { stars: 1 } }, stats: {}, stickers: [], days: {} }] });
+eq(Object.keys(store.profile('a').nodes).sort(), ['rd-mt2', 'rd-mt6', 'rd1'], 'reading id migration');
 
 console.log(fail ? `${fail} failure(s)` : 'all ok');
 process.exit(fail ? 1 : 0);

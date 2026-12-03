@@ -1,8 +1,10 @@
 // अक्षर खेल — router and the child-facing screens. Parent screens are in parent.js.
-import { NODES, NODE, nodeIndex } from './curriculum.js';
-import { WORDS, THEMES } from './content/words.js';
+import { NODES, NODE, nodeIndex, reach as reachOf } from './curriculum.js';
+import { THEMES } from './content/words.js';
+import { WORDS } from './vocab.js';
 import { store } from './store.js';
 import { clips, say, stop, sfx, onSpeaking } from './audio.js';
+import { photos } from './photos.js';
 import { promptClip, nameClip, wordClip } from './catalog.js';
 import { plan, planWords, runStep, pic } from './games.js';
 import { h, flash, confetti, pick, wait } from './ui.js';
@@ -49,7 +51,7 @@ const nodeLabel = (n) => (n.kind === 'letters' ? n.items.join(' ') : n.kind === 
 function path() {
   const p = store.current();
   if (!p) return go('#/');
-  const reach = store.reach(p);
+  const reach = reachOf(p);
   let stage = null;
   const list = h('div.path');
   NODES.forEach((n, i) => {
@@ -146,17 +148,17 @@ function reward(stage, stars, sticker, back) {
 function play(id) {
   const node = NODE[id]; const p = store.current();
   if (!node || !p) return go('#/path');
-  if (nodeIndex(id) > store.reach(p)) return go('#/path');
+  if (nodeIndex(id) > reachOf(p)) return go('#/path');
   return session(id, plan(node, p), '#/path');
 }
 
 // ---- Vocabulary -----------------------------------------------------------------------------
-const themeIcon = (th) => WORDS.find((x) => x.th === th);
 function words() {
+  const themes = THEMES.map((th) => [th, WORDS.find((x) => x.th === th)]).filter(([, first]) => first);
   return h('div.screen',
     h('header.bar', h('button.round.x', { onclick: () => go('#/path') }, '🏠'), h('span.title', '🖼️')),
-    h('div.themes', THEMES.map((th) => h(`button.theme.th-${th}`, { onclick: () => { sfx.tap(); go(`#/words/${th}`); } },
-      pic(themeIcon(th).w), h('span', t(`theme.${th}`))))),
+    h('div.themes', themes.map(([th, first]) => h(`button.theme.th-${th}`, { onclick: () => { sfx.tap(); go(`#/words/${th}`); } },
+      pic(first.w), h('span', t(`theme.${th}`))))),
   );
 }
 function theme(th) {
@@ -201,9 +203,13 @@ export function render() {
 async function boot() {
   setLocale(store.settings().locale);
   document.title = t('appName');
-  await clips.init();
+  // The database can be slow or blocked (an old copy open in another tab holds it during an upgrade).
+  // Show the app after 1.5 s regardless; draw again with recordings and photos once they load.
+  const ready = Promise.all([clips.init(), photos.init()]);
+  const inTime = await Promise.race([ready.then(() => true), new Promise((r) => setTimeout(() => r(false), 1500))]);
   addEventListener('hashchange', render);
   render();
+  if (!inTime) ready.then(render);
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 boot();

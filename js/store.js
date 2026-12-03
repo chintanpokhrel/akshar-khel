@@ -1,15 +1,26 @@
 // प्रगति — profiles, per-child progress and settings, in localStorage. Recordings live in IndexedDB
 // (audio.js). Storage can be unavailable; the app then works but forgets on reload.
-import { NODES } from './curriculum.js';
 
 const KEY = 'akshar-khel.v1';
-const empty = () => ({ v: 1, profiles: [], current: null, settings: { locale: 'ne', tts: true, dailyLimit: 6 } });
+const emptyVocab = () => ({ edits: {}, added: [], examples: {} });
+const empty = () => ({ v: 1, profiles: [], current: null, settings: { locale: 'ne', tts: true, dailyLimit: 6 }, vocab: emptyVocab() });
 
+// Reading nodes were numbered in sequence (rd2…rd6); they are now named after the matra set they follow,
+// so editing the vocabulary cannot renumber them. rd1 (no-matra words) keeps its id.
+const RENAMED = { rd2: 'rd-mt1', rd3: 'rd-mt2', rd4: 'rd-mt3', rd5: 'rd-mt5', rd6: 'rd-mt6' };
+function migrate(s) {
+  for (const p of s.profiles) {
+    for (const [a, b] of Object.entries(RENAMED)) if (p.nodes[a] && !p.nodes[b]) { p.nodes[b] = p.nodes[a]; delete p.nodes[a]; }
+  }
+  s.vocab = { ...emptyVocab(), ...s.vocab };
+  return s;
+}
+
+function normalise(s) {
+  return s && s.v === 1 ? migrate({ ...empty(), ...s, settings: { ...empty().settings, ...s.settings } }) : null;
+}
 function load() {
-  try {
-    const s = JSON.parse(localStorage.getItem(KEY) || 'null');
-    return s && s.v === 1 ? { ...empty(), ...s, settings: { ...empty().settings, ...s.settings } } : empty();
-  } catch { return empty(); }
+  try { return normalise(JSON.parse(localStorage.getItem(KEY) || 'null')) || empty(); } catch { return empty(); }
 }
 let state = load();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* unavailable */ } };
@@ -36,12 +47,6 @@ export const store = {
   updateProfile(id, patch) { Object.assign(store.profile(id), patch); save(); },
   removeProfile(id) { state.profiles = state.profiles.filter((p) => p.id !== id); if (state.current === id) state.current = null; save(); },
 
-  /** Index of the furthest node the child may play: start point, or one past the last node done. */
-  reach(p) {
-    let r = p.start || 0;
-    NODES.forEach((n, i) => { if (p.nodes[n.id]) r = Math.max(r, i + 1); });
-    return Math.min(r, NODES.length - 1);
-  },
   completeNode(p, id, stars, sticker) {
     const prev = p.nodes[id];
     p.nodes[id] = { stars: Math.max(stars, prev?.stars || 0), at: Date.now(), plays: (prev?.plays || 0) + 1 };
@@ -63,6 +68,10 @@ export const store = {
   stat: (p, key) => p.stats[key] || { c: 0, w: 0 },
 
   exportState: () => JSON.parse(JSON.stringify(state)),
-  importState(s) { if (s && s.v === 1) { state = { ...empty(), ...s }; save(); } },
+  importState(s) { const n = normalise(s); if (n) { state = n; save(); } },
+
+  /** Family-wide vocabulary edits; see vocab.js. */
+  vocab: () => state.vocab,
+  setVocab(v) { state.vocab = { ...emptyVocab(), ...v }; save(); },
 };
 

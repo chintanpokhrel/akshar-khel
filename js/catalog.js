@@ -4,7 +4,8 @@
 //   s:<syllable>    letter + matra          w:<word>    word (Nepali or Sanskrit)
 //   n:<profileId>   a child's name
 import { LETTER } from './content/letters.js';
-import { WORD, WORDS, THEMES } from './content/words.js';
+import { THEMES } from './content/words.js';
+import { WORD, WORDS, exampleOf } from './vocab.js';
 import { NODES, SYL_CONS, matraVowel, matraExample, syllable } from './curriculum.js';
 import { locale } from './i18n/index.js';
 import { split } from './akshara.js';
@@ -26,7 +27,7 @@ export function catalog() {
 
   for (const key of Object.keys(locale().prompts)) add('prompt', promptClip(key));
   for (const node of NODES) {
-    if (node.kind === 'letters') for (const l of node.items) { add('letter', letterClip(l), LETTER[l].hint); add('word', wordClip(LETTER[l].word)); }
+    if (node.kind === 'letters') for (const l of node.items) { add('letter', letterClip(l), LETTER[l].hint); add('word', wordClip(exampleOf(l))); }
     if (node.kind === 'matras') {
       for (const m of node.items) { const v = matraVowel(m); if (LETTER[v]) add('letter', letterClip(v)); add('syllable', aksharaClip(matraExample(m))); }
       for (const s of drillSyllables(node.items)) add('syllable', aksharaClip(s));

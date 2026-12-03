@@ -1,12 +1,12 @@
 // Service worker: precache the app shell, cache-first; Google Fonts cached at runtime.
 // Bump VERSION on every deploy so installed copies pick up new files.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = `akshar-${VERSION}`;
 const FONTS = 'akshar-fonts';
 const SHELL = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/parent.js', './js/games.js', './js/trace.js', './js/audio.js', './js/recorder.js',
-  './js/store.js', './js/ui.js', './js/akshara.js', './js/curriculum.js', './js/catalog.js',
+  './js/store.js', './js/ui.js', './js/akshara.js', './js/curriculum.js', './js/catalog.js', './js/vocab.js', './js/wordedit.js', './js/db.js', './js/photos.js',
   './js/i18n/index.js', './js/i18n/ne.js', './js/content/letters.js', './js/content/words.js',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',
 ];

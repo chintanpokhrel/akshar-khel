@@ -1,7 +1,7 @@
 // खेल — plan the steps of a node, and render each step. A step resolves to true if the child got it
 // right on the first try (stars and adaptive practice use this).
 import { LETTER } from './content/letters.js';
-import { WORD, WORDS } from './content/words.js';
+import { WORD, WORDS, exampleOf } from './vocab.js';
 import { split, firstLetter } from './akshara.js';
 import { matraVowel, matraExample, SYL_CONS } from './curriculum.js';
 import { letterClip, wordClip, promptClip, aksharaClip } from './catalog.js';
@@ -9,6 +9,7 @@ import { say, sfx, stop } from './audio.js';
 import { store } from './store.js';
 import { h, shuffle, pick, wait, flash, devNum } from './ui.js';
 import { tracePad } from './trace.js';
+import { photos } from './photos.js';
 import { PRAISE_KEYS } from './i18n/index.js';
 
 // ---- Planning -------------------------------------------------------------------------------
@@ -34,7 +35,7 @@ function choicesFor(target, near, far, k) {
   const others = [...shuffle(near.filter((x) => x !== target)), ...shuffle(far.filter((x) => x !== target && !near.includes(x)))];
   return shuffle([target, ...others.slice(0, k - 1)]);
 }
-const pictureWords = (letters) => letters.map((l) => LETTER[l]?.word).filter((w) => w && letters.includes(firstLetter(w)));
+const pictureWords = (letters) => letters.map(exampleOf).filter((w) => letters.includes(firstLetter(w)));
 
 export function plan(node, p) {
   const fresh = !p.nodes[node.id];
@@ -83,6 +84,8 @@ export function planWords(theme) {
 // ---- Rendering helpers ----------------------------------------------------------------------
 export function pic(w, cls = '') {
   const x = WORD[w];
+  const photo = x && photos.url(x.id);
+  if (photo) return h(`span.pic.photo${cls}`, h('img', { src: photo, alt: w, draggable: false }));
   if (x?.n) return h(`span.pic.num${cls}`, h('span.dots', '●'.repeat(x.n)), h('b', devNum(x.n)));
   return h(`span.pic${cls}`, x?.e || '❔');
 }
@@ -131,7 +134,7 @@ function choose(ctx, { top, cue, choices, target, key, label, after, tileCls = '
 const STEPS = {
   meet(ctx, { l }) {
     return new Promise((resolve) => {
-      const w = LETTER[l].word;
+      const w = exampleOf(l);
       const play = () => say(letterClip(l), 500, letterClip(l), 600, wordClip(w), 400, promptClip('sayIt'));
       const nb = nextBtn(() => { stop(); resolve(true); });
       ctx.stage.replaceChildren(
@@ -228,7 +231,7 @@ const STEPS = {
       top: h('span.ear', '👂'), choices, target: w, key: `v:${w}`, tileCls: '.pictile',
       cue: () => [wordClip(w), 250, promptClip('which')],
       label: (x) => pic(x),
-      after: async () => { const s = WORD[w].sa; await say(wordClip(w), ...(s && s !== w ? [300, promptClip('inSanskrit'), wordClip(s)] : [])); },
+      after: async () => { const s = WORD[w]?.sa; await say(wordClip(w), ...(s && s !== w ? [300, promptClip('inSanskrit'), wordClip(s)] : [])); },
     });
   },
 
